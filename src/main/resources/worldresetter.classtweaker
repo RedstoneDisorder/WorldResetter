@@ -1,0 +1,8 @@
+classTweaker v1 named
+
+accessible method net/minecraft/server/MinecraftServer createLevels ()V
+accessible field net/minecraft/world/level/levelgen/WorldOptions seed J
+mutable field net/minecraft/world/level/levelgen/WorldOptions seed J
+accessible field net/minecraft/stats/StatsCounter stats Lit/unimi/dsi/fastutil/objects/Object2IntMap;
+accessible method net/minecraft/server/MinecraftServer setInitialSpawn (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/storage/ServerLevelData;ZZLnet/minecraft/server/level/progress/LevelLoadListener;)V
+accessible field net/minecraft/world/entity/raid/Raids raidMap Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;

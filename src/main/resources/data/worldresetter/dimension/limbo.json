@@ -1,0 +1,17 @@
+{
+  "type": "worldresetter:limbo",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "layers": [
+        {
+          "block": "minecraft:barrier",
+          "height": 1
+        }],
+      "biome": "minecraft:the_void",
+      "lakes": false,
+      "features": false,
+      "structure_overrides": []
+    }
+  }
+}

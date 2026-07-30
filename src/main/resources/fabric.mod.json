@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "worldresetter",
+	"version": "${version}",
+	"name": "WorldResetter",
+	"description": "A mod to regenerate worlds (for speedrunning, etc.)",
+	"authors": [
+		"RedstoneDisorder"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/",
+		"sources": "https://github.com/FabricMC/fabric-example-mod"
+	},
+	"license": "MIT",
+	"icon": "assets/worldresetter/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"redstonedisorder.worldresetter.WorldResetter"
+		]
+	},
+	"mixins": [
+		"worldresetter.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "1.21.11",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"accessWidener": "worldresetter.classtweaker"
+}
