@@ -13,7 +13,7 @@
 	},
 	"license": "MIT",
 	"icon": "assets/worldresetter/icon.png",
-	"environment": "*",
+	"environment": "server",
 	"entrypoints": {
 		"main": [
 			"redstonedisorder.worldresetter.WorldResetter"
