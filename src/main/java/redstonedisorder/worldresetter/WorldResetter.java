@@ -6,11 +6,13 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
 
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.players.PlayerList;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stat;
 import net.minecraft.world.level.Level;
@@ -27,6 +29,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.*;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -52,12 +55,14 @@ public class WorldResetter implements ModInitializer {
 			dispatcher.register(Commands.literal("resetWorld").executes(context -> {
 				MinecraftServer server = context.getSource().getServer();
 
-				server.getAllLevels().forEach(serverLevel -> {
-					serverLevel.setDayTime(0);
-					serverLevel.getRaids().raidMap.forEach((integer, raid) -> {
+				server.getAllLevels().forEach(level -> {
+					level.setDayTime(0);
+					level.getRaids().raidMap.forEach((integer, raid) -> {
 						raid.stop();
 					});
 				});
+
+				server.forceTimeSynchronization();
 
 				server.getWorldData().worldGenOptions().seed = WorldOptions.randomSeed();
 				server.createLevels();
@@ -82,11 +87,10 @@ public class WorldResetter implements ModInitializer {
 					throw new RuntimeException(e);
 				}
 
-				PlayerList playerList = server.getPlayerList();
+				List<ServerPlayer> players = server.getPlayerList().getPlayers();
 
-				playerList.getPlayers().forEach(player -> {
-					player.teleportTo(server.getLevel(limboDimension), 0.5, 2, 0.5, Set.of(), 0, 0, true);
-				});
+				List.copyOf(players).forEach(player -> player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));
+				players.forEach(player -> player.teleportTo(server.getLevel(limboDimension), 0.5, 2, 0.5, Set.of(), 0, 0, true));
 
 				try (Stream<Path> stream = Files.walk(savePath)) {
 
@@ -127,7 +131,10 @@ public class WorldResetter implements ModInitializer {
 
 				LevelData.RespawnData respawn = worldData.overworldData().getRespawnData();
 
-				playerList.getPlayers().forEach(player -> {
+				ServerLevel overworld = server.overworld();
+				overworld.setWeatherParameters(ServerLevel.RAIN_DELAY.sample(overworld.getRandom()), 0, false, false);
+
+				players.forEach(player -> {
 					player.setRespawnPosition(null, false);
 					player.removeAllEffects();
 					player.getInventory().clearContent();
@@ -161,17 +168,6 @@ public class WorldResetter implements ModInitializer {
 
                 return 0;
             }));
-
-			dispatcher.register(Commands.literal("endRaids").executes(context -> {
-				context.getSource().getServer().getAllLevels().forEach(serverLevel -> {
-					serverLevel.setDayTime(0);
-					serverLevel.getRaids().raidMap.forEach((integer, raid) -> {
-						raid.stop();
-					});
-				});
-				return 0;
-			}));
-
 		});
 	}
 }
