@@ -51,123 +51,119 @@ public class WorldResetter implements ModInitializer {
 
 		ResourceKey<Level> limboDimension = ResourceKey.create(Registries.DIMENSION, Identifier.fromNamespaceAndPath(MOD_ID, "limbo"));
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-			dispatcher.register(Commands.literal("resetWorld").executes(context -> {
-				MinecraftServer server = context.getSource().getServer();
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(Commands.literal("resetWorld").executes(context -> {
+            MinecraftServer server = context.getSource().getServer();
 
-				server.getAllLevels().forEach(level -> {
-					level.setDayTime(0);
-					level.getRaids().raidMap.forEach((integer, raid) -> {
-						raid.stop();
-					});
-				});
+            server.getAllLevels().forEach(level -> {
+                level.setDayTime(0);
+                level.getRaids().raidMap.forEach((integer, raid) -> raid.stop());
+            });
 
-				server.forceTimeSynchronization();
+            server.forceTimeSynchronization();
 
-				server.getWorldData().worldGenOptions().seed = WorldOptions.randomSeed();
-				server.createLevels();
+            server.getWorldData().worldGenOptions().seed = WorldOptions.randomSeed();
+            server.createLevels();
 
-				Path savePath = server.getWorldPath(LevelResource.ROOT);
-					try (InputStream input = WorldResetter.class.getResourceAsStream("/limbo_world.zip")) {
-						try (ZipInputStream zip = new ZipInputStream(input)) {
-							ZipEntry entry;
-							while ((entry = zip.getNextEntry()) != null) {
-								Path target = savePath.resolve(entry.getName());
-								if (entry.isDirectory()) {
-									Files.createDirectories(target);
-								} else {
-									Files.createDirectories(target.getParent());
-									Files.copy(zip, target,  StandardCopyOption.REPLACE_EXISTING);
-								}
-								zip.closeEntry();
-							}
-						}
-				} catch (IOException e) {
-					LOGGER.error("Failed to extract bundled Limbo dimension.", e);
-					throw new RuntimeException(e);
-				}
+            Path savePath = server.getWorldPath(LevelResource.ROOT);
+                try (InputStream input = WorldResetter.class.getResourceAsStream("/limbo_world.zip")) {
+                    try (ZipInputStream zip = new ZipInputStream(input)) {
+                        ZipEntry entry;
+                        while ((entry = zip.getNextEntry()) != null) {
+                            Path target = savePath.resolve(entry.getName());
+                            if (entry.isDirectory()) {
+                                Files.createDirectories(target);
+                            } else {
+                                Files.createDirectories(target.getParent());
+                                Files.copy(zip, target,  StandardCopyOption.REPLACE_EXISTING);
+                            }
+                            zip.closeEntry();
+                        }
+                    }
+            } catch (IOException e) {
+                LOGGER.error("Failed to extract bundled Limbo dimension.", e);
+                throw new RuntimeException(e);
+            }
 
-				List<ServerPlayer> players = server.getPlayerList().getPlayers();
+            List<ServerPlayer> players = server.getPlayerList().getPlayers();
 
-				List.copyOf(players).forEach(player -> player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));
-				players.forEach(player -> player.teleportTo(server.getLevel(limboDimension), 0.5, 2, 0.5, Set.of(), 0, 0, true));
+            List.copyOf(players).forEach(player -> player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));
+            players.forEach(player -> player.teleportTo(server.getLevel(limboDimension), 0.5, 2, 0.5, Set.of(), 0, 0, true));
 
-				try (Stream<Path> stream = Files.walk(savePath)) {
+            try (Stream<Path> stream = Files.walk(savePath)) {
 
-					// Absolutely disgusting filter:
-					// Formatting is screwed, everything is formatted ./world/. + whatever is after
-					// path.getNameCount > 3 prevents deleting the world folder itself
-					// set.contains(path.getName(3)) makes sure the 4th name (after ./world/./) is not in the exceptions list
+                // Absolutely disgusting filter:
+                // Formatting is screwed, everything is formatted ./world/. + whatever is after
+                // path.getNameCount > 3 prevents deleting the world folder itself
+                // set.contains(path.getName(3)) makes sure the 4th name (after ./world/./) is not in the exceptions list
 
-					stream.sorted(Comparator.reverseOrder()).filter(path -> path.getNameCount() > 3 && Set.of("entities", "poi", "region").contains(path.getName(3).toString())).forEach(path -> {
-						try {
-							Files.delete(path);
-						} catch (IOException e) {
-							LOGGER.error("Failed to delete file at path: {}", path, e);
-							throw new RuntimeException(e);
-						}
-					});
-				} catch (IOException e) {
-					throw new RuntimeException(e);
-				}
+                stream.sorted(Comparator.reverseOrder()).filter(path -> path.getNameCount() > 3 && Set.of("entities", "poi", "region").contains(path.getName(3).toString())).forEach(path -> {
+                    try {
+                        Files.delete(path);
+                    } catch (IOException e) {
+                        LOGGER.error("Failed to delete file at path: {}", path, e);
+                        throw new RuntimeException(e);
+                    }
+                });
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
 
-				Set.of(savePath, savePath.resolve("DIM-1"), savePath.resolve("DIM1")).forEach(dimensionPath -> {
-					try (Stream<Path> stream = Files.walk(savePath)) {
-						stream.sorted(Comparator.reverseOrder()).filter(path -> Set.of("entities", "poi", "region").contains(dimensionPath.relativize(path).getName(0).toString())).forEach(path -> {
-							try {
-								Files.delete(path);
-							} catch (IOException e) {
-								LOGGER.error("Failed to delete file at path: {}", path, e);
-								throw new RuntimeException(e);
-							}
-						});
-					} catch (IOException e) {
-						throw new RuntimeException(e);
-					}
-				});
+            Set.of(savePath, savePath.resolve("DIM-1"), savePath.resolve("DIM1")).forEach(dimensionPath -> {
+                try (Stream<Path> stream = Files.walk(savePath)) {
+                    stream.sorted(Comparator.reverseOrder()).filter(path -> Set.of("entities", "poi", "region").contains(dimensionPath.relativize(path).getName(0).toString())).forEach(path -> {
+                        try {
+                            Files.delete(path);
+                        } catch (IOException e) {
+                            LOGGER.error("Failed to delete file at path: {}", path, e);
+                            throw new RuntimeException(e);
+                        }
+                    });
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
 
-				WorldData worldData = server.getWorldData();
-				server.setInitialSpawn(server.getLevel(Level.OVERWORLD), worldData.overworldData(), worldData.worldGenOptions().generateBonusChest(), worldData.isDebugWorld(), server.getLevelLoadListener());
+            WorldData worldData = server.getWorldData();
+            server.setInitialSpawn(server.getLevel(Level.OVERWORLD), worldData.overworldData(), worldData.worldGenOptions().generateBonusChest(), worldData.isDebugWorld(), server.getLevelLoadListener());
 
-				LevelData.RespawnData respawn = worldData.overworldData().getRespawnData();
+            LevelData.RespawnData respawn = worldData.overworldData().getRespawnData();
 
-				ServerLevel overworld = server.overworld();
-				overworld.setWeatherParameters(ServerLevel.RAIN_DELAY.sample(overworld.getRandom()), 0, false, false);
+            ServerLevel overworld = server.overworld();
+            overworld.setWeatherParameters(ServerLevel.RAIN_DELAY.sample(overworld.getRandom()), 0, false, false);
 
-				players.forEach(player -> {
-					player.setRespawnPosition(null, false);
-					player.removeAllEffects();
-					player.getInventory().clearContent();
-					player.getInventory().setSelectedSlot(0);
-					player.setExperienceLevels(0);
-					player.setExperiencePoints(0);
-					player.getEnderChestInventory().clearContent();
-					player.setHealth(player.getMaxHealth());
-					player.getFoodData().setFoodLevel(20);
-					player.getFoodData().setSaturation(5);
-					player.resetRecipes(server.getRecipeManager().getRecipes());
-					player.getRecipeBook().sendInitialRecipeBook(player);
+            players.forEach(player -> {
+                player.setRespawnPosition(null, false);
+                player.removeAllEffects();
+                player.getInventory().clearContent();
+                player.getInventory().setSelectedSlot(0);
+                player.setExperienceLevels(0);
+                player.setExperiencePoints(0);
+                player.getEnderChestInventory().clearContent();
+                player.setHealth(player.getMaxHealth());
+                player.getFoodData().setFoodLevel(20);
+                player.getFoodData().setSaturation(5);
+                player.resetRecipes(server.getRecipeManager().getRecipes());
+                player.getRecipeBook().sendInitialRecipeBook(player);
 
-					player.teleport(new TeleportTransition(server.getLevel(respawn.dimension()), respawn.globalPos().pos().getBottomCenter(), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING));
+                player.teleport(new TeleportTransition(server.getLevel(respawn.dimension()), respawn.globalPos().pos().getBottomCenter(), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING));
 
-					server.getAdvancements().getAllAdvancements().forEach(advancement -> {
-						AdvancementProgress progress = player.getAdvancements().getOrStartProgress(advancement);
-						if (progress.hasProgress()) {
-							for (String criterion : progress.getCompletedCriteria()) {
-								player.getAdvancements().revoke(advancement, criterion);
-							}
-						}
-					});
+                server.getAdvancements().getAllAdvancements().forEach(advancement -> {
+                    AdvancementProgress progress = player.getAdvancements().getOrStartProgress(advancement);
+                    if (progress.hasProgress()) {
+                        for (String criterion : progress.getCompletedCriteria()) {
+                            player.getAdvancements().revoke(advancement, criterion);
+                        }
+                    }
+                });
 
-					ServerStatsCounter statsCounter = player.getStats();
+                ServerStatsCounter statsCounter = player.getStats();
 
-					for (Stat<?> stat : statsCounter.stats.keySet()) {
-						statsCounter.setValue(player, stat, 0);
-					}
-				});
+                for (Stat<?> stat : statsCounter.stats.keySet()) {
+                    statsCounter.setValue(player, stat, 0);
+                }
+            });
 
-                return 0;
-            }));
-		});
+return 0;
+})));
 	}
 }
