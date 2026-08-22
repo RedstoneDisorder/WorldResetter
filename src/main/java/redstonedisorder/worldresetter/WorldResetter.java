@@ -5,6 +5,8 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.resources.Identifier;
@@ -15,9 +17,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stat;
+import net.minecraft.world.clock.ServerClockManager;
+import net.minecraft.world.clock.WorldClock;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.end.EnderDragonFight;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.saveddata.WeatherData;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.WorldData;
@@ -54,31 +61,50 @@ public class WorldResetter implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(Commands.literal("resetWorld").executes(context -> {
             MinecraftServer server = context.getSource().getServer();
 
-            server.getAllLevels().forEach(level -> {
-                level.setDayTime(0);
-                level.getRaids().raidMap.forEach((integer, raid) -> raid.stop());
+            ServerClockManager clockManager = server.clockManager();
+
+            List.of(Level.OVERWORLD, Level.END).forEach(levelKey -> {
+                ServerLevel level = server.getLevel(levelKey);
+                Holder<WorldClock> clock = level.dimensionType().defaultClock().get();
+                clockManager.setTotalTicks(clock, 0);
             });
 
-            server.forceTimeSynchronization();
+            server.overworld().serverLevelData.setGameTime(0);
 
-            server.getWorldData().worldGenOptions().seed = WorldOptions.randomSeed();
+            server.getAllLevels().forEach(level -> {
+                EnderDragonFight dragonFight = level.getDragonFight();
+                if (dragonFight != null) level.getDragonFight().dragonEvent.removeAllPlayers();
+                level.getDragons().forEach(dragon -> dragon.remove(Entity.RemovalReason.DISCARDED));
+                level.getRaids().raidMap.forEach((integer, raid) -> raid.stop());
+                try {
+                    level.close();
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+
+            server.forceGameTimeSynchronization();
+
+            server.getWorldGenSettings().options().seed = WorldOptions.randomSeed();
+
             server.createLevels();
 
-            Path savePath = server.getWorldPath(LevelResource.ROOT);
-                try (InputStream input = WorldResetter.class.getResourceAsStream("/limbo_world.zip")) {
-                    try (ZipInputStream zip = new ZipInputStream(input)) {
-                        ZipEntry entry;
-                        while ((entry = zip.getNextEntry()) != null) {
-                            Path target = savePath.resolve(entry.getName());
-                            if (entry.isDirectory()) {
-                                Files.createDirectories(target);
-                            } else {
-                                Files.createDirectories(target.getParent());
-                                Files.copy(zip, target,  StandardCopyOption.REPLACE_EXISTING);
-                            }
-                            zip.closeEntry();
+            Path savePath = server.getWorldPath(LevelResource.ROOT).resolve("dimensions/minecraft");
+
+            try (InputStream input = WorldResetter.class.getResourceAsStream("/limbo_world.zip")) {
+                try (ZipInputStream zip = new ZipInputStream(input)) {
+                    ZipEntry entry;
+                    while ((entry = zip.getNextEntry()) != null) {
+                        Path target = savePath.resolve(entry.getName());
+                        if (entry.isDirectory()) {
+                            Files.createDirectories(target);
+                        } else {
+                            Files.createDirectories(target.getParent());
+                            Files.copy(zip, target,  StandardCopyOption.REPLACE_EXISTING);
                         }
+                        zip.closeEntry();
                     }
+                }
             } catch (IOException e) {
                 LOGGER.error("Failed to extract bundled Limbo dimension.", e);
                 throw new RuntimeException(e);
@@ -89,26 +115,11 @@ public class WorldResetter implements ModInitializer {
             List.copyOf(players).forEach(player -> player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));
             players.forEach(player -> player.teleportTo(server.getLevel(limboDimension), 0.5, 2, 0.5, Set.of(), 0, 0, true));
 
-            try (Stream<Path> stream = Files.walk(savePath)) {
+            Set.of(savePath.resolve("overworld"), savePath.resolve("the_nether"), savePath.resolve("the_end")).forEach(dimensionPath -> {
 
                 // Absolutely disgusting filter:
-                // Formatting is screwed, everything is formatted ./world/. + whatever is after
-                // path.getNameCount > 3 prevents deleting the world folder itself
-                // set.contains(path.getName(3)) makes sure the 4th name (after ./world/./) is not in the exceptions list
+                // Formatting is screwed, paths are ./world/./dimensions/minecraft + whatever is after
 
-                stream.sorted(Comparator.reverseOrder()).filter(path -> path.getNameCount() > 3 && Set.of("entities", "poi", "region").contains(path.getName(3).toString())).forEach(path -> {
-                    try {
-                        Files.delete(path);
-                    } catch (IOException e) {
-                        LOGGER.error("Failed to delete file at path: {}", path, e);
-                        throw new RuntimeException(e);
-                    }
-                });
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-
-            Set.of(savePath, savePath.resolve("DIM-1"), savePath.resolve("DIM1")).forEach(dimensionPath -> {
                 try (Stream<Path> stream = Files.walk(savePath)) {
                     stream.sorted(Comparator.reverseOrder()).filter(path -> Set.of("entities", "poi", "region").contains(dimensionPath.relativize(path).getName(0).toString())).forEach(path -> {
                         try {
@@ -124,12 +135,11 @@ public class WorldResetter implements ModInitializer {
             });
 
             WorldData worldData = server.getWorldData();
-            server.setInitialSpawn(server.getLevel(Level.OVERWORLD), worldData.overworldData(), worldData.worldGenOptions().generateBonusChest(), worldData.isDebugWorld(), server.getLevelLoadListener());
+            MinecraftServer.setInitialSpawn(server.getLevel(Level.OVERWORLD), worldData.overworldData(), server.getWorldGenSettings().options().generateBonusChest(), worldData.isDebugWorld(), server.getLevelLoadListener());
 
             LevelData.RespawnData respawn = worldData.overworldData().getRespawnData();
 
-            ServerLevel overworld = server.overworld();
-            overworld.setWeatherParameters(ServerLevel.RAIN_DELAY.sample(overworld.getRandom()), 0, false, false);
+            server.weatherData = server.getDataStorage().get(WeatherData.TYPE);
 
             players.forEach(player -> {
                 player.setRespawnPosition(null, false);
@@ -145,7 +155,9 @@ public class WorldResetter implements ModInitializer {
                 player.resetRecipes(server.getRecipeManager().getRecipes());
                 player.getRecipeBook().sendInitialRecipeBook(player);
 
-                player.teleport(new TeleportTransition(server.getLevel(respawn.dimension()), respawn.globalPos().pos().getBottomCenter(), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING));
+                BlockPos pos = player.adjustSpawnLocation(server.overworld(), respawn.pos());
+
+                player.teleport(new TeleportTransition(server.overworld(), Vec3.atBottomCenterOf(pos), Vec3.ZERO, 0, 0, TeleportTransition.DO_NOTHING));
 
                 server.getAdvancements().getAllAdvancements().forEach(advancement -> {
                     AdvancementProgress progress = player.getAdvancements().getOrStartProgress(advancement);
@@ -162,8 +174,7 @@ public class WorldResetter implements ModInitializer {
                     statsCounter.setValue(player, stat, 0);
                 }
             });
-
-return 0;
-})));
+            return 0;
+        })));
 	}
 }

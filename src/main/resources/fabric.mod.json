@@ -7,10 +7,6 @@
 	"authors": [
 		"RedstoneDisorder"
 	],
-	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
-	},
 	"license": "MIT",
 	"icon": "assets/worldresetter/icon.png",
 	"environment": "server",
@@ -19,10 +15,9 @@
 			"redstonedisorder.worldresetter.WorldResetter"
 		]
 	},
-	"mixins": [],
 	"depends": {
 		"fabricloader": ">=0.19.3",
-		"minecraft": "1.21.11",
+		"minecraft": ">=26.1",
 		"java": ">=21",
 		"fabric-api": "*"
 	},
