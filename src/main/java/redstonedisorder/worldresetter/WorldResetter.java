@@ -57,6 +57,11 @@ public class WorldResetter implements ModInitializer {
             server.getAllLevels().forEach(level -> {
                 level.setDayTime(0);
                 level.getRaids().raidMap.forEach((integer, raid) -> raid.stop());
+                try {
+                    level.close();
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
             });
 
             server.forceTimeSynchronization();
