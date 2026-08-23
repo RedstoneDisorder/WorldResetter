@@ -15,7 +15,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stat;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.dimension.end.EndDragonFight;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.level.storage.LevelData;
@@ -62,6 +64,9 @@ public class WorldResetter implements ModInitializer {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
+                EndDragonFight dragonFight = level.getDragonFight();
+                if (dragonFight != null) dragonFight.dragonEvent.removeAllPlayers();
+                level.getDragons().forEach(dragon -> dragon.remove(Entity.RemovalReason.DISCARDED));
             });
 
             server.forceTimeSynchronization();
