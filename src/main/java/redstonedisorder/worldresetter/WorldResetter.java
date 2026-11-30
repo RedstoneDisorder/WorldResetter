@@ -151,7 +151,9 @@ public class WorldResetter implements ModInitializer {
                 player.getEnderChestInventory().clearContent();
                 player.setHealth(player.getMaxHealth());
                 player.getFoodData().setFoodLevel(20);
-                player.getFoodData().setSaturation(5);
+                player.getFoodData().setSaturation(5); // TODO: Fix resetting multiple times at once
+                player.fallDistance = 0;
+                player.clearFire();
                 player.resetRecipes(server.getRecipeManager().getRecipes());
                 player.getRecipeBook().sendInitialRecipeBook(player);
 
