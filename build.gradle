@@ -74,7 +74,5 @@ publishing {
 }
 
 loom {
-
 	accessWidenerPath = file("src/main/resources/worldresetter.classtweaker")
-
 }
