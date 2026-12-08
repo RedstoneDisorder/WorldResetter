@@ -8,8 +8,9 @@
 		"RedstoneDisorder"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"source": "https://github.com/RedstoneDisorder/WorldResetter",
+		"issues": "https://github.com/RedstoneDisorder/WorldResetter/issues",
+		"home": "https://modrinth.com/mod/world-resetter"
 	},
 	"license": "MIT",
 	"icon": "assets/worldresetter/icon.png",
