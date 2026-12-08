@@ -1,4 +1,4 @@
-# World Resetter
+# WorldResetter
 ![Modrinth Downloads](https://img.shields.io/modrinth/dt/ktPbejx9?logo=modrinth)
 ![Modrinth Version](https://img.shields.io/modrinth/v/ktPbejx9)
 
