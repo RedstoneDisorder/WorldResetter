@@ -7,6 +7,11 @@
 	"authors": [
 		"RedstoneDisorder"
 	],
+	"contact": {
+		"source": "https://github.com/RedstoneDisorder/WorldResetter",
+		"issues": "https://github.com/RedstoneDisorder/WorldResetter/issues",
+		"home": "https://modrinth.com/mod/world-resetter"
+	},
 	"license": "MIT",
 	"icon": "assets/worldresetter/icon.png",
 	"environment": "server",
